@@ -1,0 +1,12 @@
+/vendor/
+composer.lock
+/.phpstan.cache/
+/.phpunit.cache/
+/.rector/
+/var/
+
+# JetBrains IDE settings
+.idea/
+*.iml
+.php-cs-fixer.cache
+build/
