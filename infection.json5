@@ -1,0 +1,18 @@
+{
+    "$schema": "vendor/infection/infection/resources/schema.json",
+    // The whole package is mutation-tested: it decides who is authenticated and which users are exported
+    // (keycloak-cluster TASK-044, TDD-006 §5). Raise the floor, never lower it.
+    "source": {
+        "directories": ["src"]
+    },
+    "logs": {
+        "text": "build/infection/infection.log",
+        "summary": "build/infection/summary.log"
+    },
+    "mutators": {
+        "@default": true
+    },
+    "minCoveredMsi": 100,
+    "minMsi": 100,
+    "threads": "max"
+}

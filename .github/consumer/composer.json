@@ -1,0 +1,29 @@
+{
+    "name": "apacheborys/yii3-keycloak-bridge-consumer-test",
+    "description": "Check installation as a dependency with stable transitive packages.",
+    "type": "project",
+    "license": "MIT",
+    "require": {
+        "apacheborys/yii3-keycloak-bridge": "*@dev",
+        "yiisoft/router-fastroute": "^4.0"
+    },
+    "minimum-stability": "stable",
+    "repositories": [
+        {
+            "type": "path",
+            "url": "../.."
+        },
+        {
+            "type": "vcs",
+            "url": "https://github.com/apacheborys/keycloak-psr15-middleware"
+        },
+        {
+            "type": "vcs",
+            "url": "https://github.com/apacheborys/keycloak-bridge-core"
+        },
+        {
+            "type": "vcs",
+            "url": "https://github.com/apacheborys/keycloak-php-client"
+        }
+    ]
+}
