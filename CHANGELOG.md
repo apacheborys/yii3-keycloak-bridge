@@ -5,6 +5,8 @@ All notable changes to this project are documented in this file. The format foll
 
 ## [Unreleased]
 
+## [0.2.0] - 2026-12-30
+
 ### Added
 
 - The catch-up and the reconcile on a schedule (keycloak-cluster TDD-007, on keycloak-bridge-core 0.3):
@@ -42,5 +44,6 @@ All notable changes to this project are documented in this file. The format foll
     when the container has no PSR-18 client;
   - `CatchUpCursorStoreInterface` as a DI entry, the cache store by default, as the Laravel bridge binds it.
 
-[Unreleased]: https://github.com/apacheborys/yii3-keycloak-bridge/compare/0.1.0...HEAD
+[Unreleased]: https://github.com/apacheborys/yii3-keycloak-bridge/compare/0.2.0...HEAD
+[0.2.0]: https://github.com/apacheborys/yii3-keycloak-bridge/compare/0.1.0...0.2.0
 [0.1.0]: https://github.com/apacheborys/yii3-keycloak-bridge/releases/tag/0.1.0

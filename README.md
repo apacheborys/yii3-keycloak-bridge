@@ -15,7 +15,7 @@ design is
 
 ## Status
 
-Released as GitHub tags (latest: 0.1.0). The package is not on Packagist. Install it from GitHub:
+Released as GitHub tags (latest: 0.2.0). The package is not on Packagist. Install it from GitHub:
 
 ```json
 {
@@ -25,7 +25,7 @@ Released as GitHub tags (latest: 0.1.0). The package is not on Packagist. Instal
         { "type": "vcs", "url": "https://github.com/apacheborys/keycloak-bridge-core" },
         { "type": "vcs", "url": "https://github.com/apacheborys/keycloak-php-client" }
     ],
-    "require": { "apacheborys/yii3-keycloak-bridge": "^0.1" }
+    "require": { "apacheborys/yii3-keycloak-bridge": "^0.2" }
 }
 ```
 
