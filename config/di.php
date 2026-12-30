@@ -6,6 +6,7 @@ use Apacheborys\KeycloakBridgeCore\Assembly\BridgeServices;
 use Apacheborys\KeycloakBridgeCore\Bootstrap\KeycloakBootstrapper;
 use Apacheborys\KeycloakBridgeCore\Callsign\CallsignValuePrefixer;
 use Apacheborys\KeycloakBridgeCore\Config\BridgeConfig;
+use Apacheborys\KeycloakBridgeCore\Events\CacheCatchUpCursorStore;
 use Apacheborys\KeycloakBridgeCore\Events\CatchUpCursorStoreInterface;
 use Apacheborys\KeycloakBridgeCore\Events\EventsCatchUp;
 use Apacheborys\KeycloakBridgeCore\Events\EventsReconciler;
@@ -60,11 +61,14 @@ return [
     KeycloakEventHandler::class => static fn(BridgeServices $s): KeycloakEventHandler => $s->eventHandler(),
     WebhookRequestHandler::class => static fn(BridgeServices $s): WebhookRequestHandler
         => $s->webhookRequestHandler(),
-    // With the app's own local users and cursor store, when it binds them.
+    // The catch-up cursor in the bridge's cache, as the Laravel bridge binds it; an app rebinds it to keep its own.
+    CatchUpCursorStoreInterface::class => static fn(BridgeServices $s): CatchUpCursorStoreInterface
+        => new CacheCatchUpCursorStore($s->cachePool()),
+    // With the app's own local users, when it binds them.
     EventsReconciler::class => static fn(BridgeServices $s, ContainerInterface $container): EventsReconciler
         => $s->reconciler(ServicesFactory::optional($container, LocalUserIteratorInterface::class)),
-    EventsCatchUp::class => static fn(BridgeServices $s, ContainerInterface $container): EventsCatchUp
-        => $s->catchUp(ServicesFactory::optional($container, CatchUpCursorStoreInterface::class)),
+    EventsCatchUp::class => static fn(BridgeServices $s, CatchUpCursorStoreInterface $cursors): EventsCatchUp
+        => $s->catchUp($cursors),
 
     IdentityResolver::class => static fn(ContainerInterface $container, Settings $settings): IdentityResolver
         => new IdentityResolver($settings->userMode, $container),

@@ -6,8 +6,10 @@ namespace Apacheborys\Yii3KeycloakBridge\Tests\Integration;
 
 use Apacheborys\KeycloakBridgeCore\Assembly\BridgeServices;
 use Apacheborys\KeycloakBridgeCore\Bootstrap\KeycloakBootstrapper;
+use Apacheborys\KeycloakBridgeCore\Events\CatchUpCursorStoreInterface;
 use Apacheborys\KeycloakBridgeCore\Events\LocalUserIteratorInterface;
 use Apacheborys\KeycloakPhpClient\DTO\Request\Realm\UserProfile\EnsureUserIdentifierAttributeDto;
+use Apacheborys\KeycloakPhpClient\Event\EventFeedCursor;
 use Apacheborys\KeycloakPhpClient\Service\KeycloakUserIdentifierAttributeServiceInterface;
 use Apacheborys\Yii3KeycloakBridge\Console;
 use Apacheborys\Yii3KeycloakBridge\Console\KeycloakCommand;
@@ -393,6 +395,38 @@ final class CommandsTest extends TestCase
             self::runOn($container, Console\EventsCatchUpCommand::class, ['--from-start' => true])->getDisplay(),
         );
         self::assertCount(1, $app->dispatcher->getEvents());
+        // The app reads the same cursor from the container, as with the Laravel bridge.
+        $cursor = $container->get(CatchUpCursorStoreInterface::class);
+        self::assertInstanceOf(CatchUpCursorStoreInterface::class, $cursor);
+        self::assertNotNull($cursor->load('users'));
+    }
+
+    public function testTheCatchUpKeepsTheAppsOwnCursorStore(): void
+    {
+        $cursors = new class implements CatchUpCursorStoreInterface {
+            /** @var array<string, EventFeedCursor> */
+            public array $saved = [];
+
+            public function load(string $realm): ?EventFeedCursor
+            {
+                return $this->saved[$realm] ?? null;
+            }
+
+            public function save(string $realm, EventFeedCursor $cursor): void
+            {
+                $this->saved[$realm] = $cursor;
+            }
+        };
+        $app = new App(
+            ['events' => ['catch_up' => ['enabled' => true, 'client_id' => 'reader', 'client_secret' => 's']]],
+            [CatchUpCursorStoreInterface::class => $cursors],
+        );
+        $app->keycloak->onJson('GET', '/admin/realms/users/events', []);
+        $app->keycloak->onJson('GET', '/admin/realms/users/admin-events', []);
+
+        self::command($app, Console\EventsCatchUpCommand::class, ['--since' => '2026-01-01']);
+
+        self::assertArrayHasKey('users', $cursors->saved);
     }
 
     public function testTheCatchUpChecksItsOptionsAndItsConfiguration(): void

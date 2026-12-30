@@ -51,12 +51,15 @@ final class AuthenticationTest extends TestCase
     {
         $handler = self::handler();
 
-        $response = self::middleware(new App())->process(new ServerRequest('GET', '/me'), $handler);
+        $response = self::middleware(new App())->process(
+            new ServerRequest('GET', '/me', ['Authorization' => 'Bearer not-a-jwt']),
+            $handler,
+        );
 
         self::assertNull($handler->request);
         self::assertSame(401, $response->getStatusCode());
         self::assertSame(
-            '{"message":"Authentication failed.","reason":"token_not_provided"}',
+            '{"message":"Authentication failed.","reason":"malformed_token"}',
             (string) $response->getBody(),
         );
     }

@@ -17,4 +17,5 @@ All notable changes to this project are documented in this file. The format foll
     `keycloak:users:export`, `keycloak:events:catch-up` and `keycloak:events:reconcile`;
   - `ExportableUserSourceInterface`, the users the export reads;
   - the app's PSR-16 cache through the client's `SimpleCachePool`, its PSR-14 dispatcher for the events, and Guzzle
-    when the container has no PSR-18 client.
+    when the container has no PSR-18 client;
+  - `CatchUpCursorStoreInterface` as a DI entry, the cache store by default, as the Laravel bridge binds it.

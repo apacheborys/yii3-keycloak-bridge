@@ -179,6 +179,9 @@ return [
 
 Listeners must be idempotent: an event can come twice, by the webhook and by the catch-up.
 
+The catch-up keeps its cursor in the bridge's cache. `CatchUpCursorStoreInterface` is a DI entry, so an app reads
+the cursor from it, or binds its own store to keep the cursor elsewhere.
+
 ## Development
 
 Run the checks with `composer check`. In keycloak-cluster, `make test REPO=yii3-keycloak-bridge` runs the CI
