@@ -39,7 +39,7 @@ final class ConfigPluginTest extends TestCase
         );
     }
 
-    public function testTheParamsRegisterTheSixCommandsUnderTheirNames(): void
+    public function testTheParamsRegisterTheSevenCommandsUnderTheirNames(): void
     {
         $commands = App::commands();
 
@@ -50,6 +50,7 @@ final class ConfigPluginTest extends TestCase
             'keycloak:users:export',
             'keycloak:events:catch-up',
             'keycloak:events:reconcile',
+            'keycloak:events:status',
         ], array_keys($commands));
         foreach ($commands as $name => $class) {
             self::assertTrue(is_subclass_of($class, Command::class), $class);

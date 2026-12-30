@@ -6,6 +6,7 @@ namespace Apacheborys\Yii3KeycloakBridge\Console;
 
 use Apacheborys\KeycloakBridgeCore\Config\BridgeConfig;
 use Apacheborys\KeycloakBridgeCore\Events\EventsReconciler;
+use Apacheborys\KeycloakBridgeCore\Events\JobRunner;
 use DateTimeImmutable;
 use Exception;
 use Override;
@@ -65,15 +66,27 @@ final class EventsReconcileCommand extends KeycloakCommand
             }
         }
 
-        $result = $this->service(EventsReconciler::class)->run($realm, $since);
+        $reconciler = $this->service(EventsReconciler::class);
+        $runner = $this->service(JobRunner::class);
+        if (!$runner->hasLock()) {
+            $output->writeln('<comment>WARNING</comment> ' . sprintf(JobRunner::NO_LOCK_WARNING, JobRunner::RECONCILE));
+        }
 
-        $output->writeln(sprintf(
-            'Realm %s: %d users reconciled, %d local users missing in Keycloak%s.',
-            $realm,
-            $result->getReconciled(),
-            $result->getMissing(),
-            $result->areLocalUsersChecked() ? '' : ' (no LocalUserIteratorInterface bound)',
-        ));
+        $job = static function () use ($reconciler, $output, $realm, $since): array {
+            $result = $reconciler->run($realm, $since);
+            $output->writeln(sprintf(
+                'Realm %s: %d users reconciled, %d local users missing in Keycloak%s.',
+                $realm,
+                $result->getReconciled(),
+                $result->getMissing(),
+                $result->areLocalUsersChecked() ? '' : ' (no LocalUserIteratorInterface bound)',
+            ));
+
+            return $result->toCounts();
+        };
+        if (!$runner->run(JobRunner::RECONCILE, $realm, $job)->ran) {
+            $output->writeln(sprintf(JobRunner::BUSY_MESSAGE, $realm));
+        }
 
         return self::SUCCESS;
     }

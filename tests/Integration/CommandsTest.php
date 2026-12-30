@@ -29,9 +29,11 @@ use Psr\SimpleCache\CacheInterface;
 use RuntimeException;
 use Symfony\Component\Console\Tester\CommandTester;
 use Yiisoft\Cache\ArrayCache;
+use Yiisoft\Mutex\File\FileMutexFactory;
+use Yiisoft\Mutex\MutexFactoryInterface;
 
 /**
- * The six commands on a container built from the package's definitions (TDD-006 §4.4.4), with the Laravel
+ * The seven commands on a container built from the package's definitions (TDD-006 §4.4.4), with the Laravel
  * bridge's output and exit codes.
  */
 final class CommandsTest extends TestCase
@@ -93,7 +95,10 @@ final class CommandsTest extends TestCase
 
     public function testCheckPassesAWorkingConfiguration(): void
     {
-        $app = new App(definitions: [ExportableUserSourceInterface::class => new InMemoryUserSource([new AppUser()])]);
+        $app = new App(definitions: [
+            ExportableUserSourceInterface::class => new InMemoryUserSource([new AppUser()]),
+            MutexFactoryInterface::class => new FileMutexFactory(sys_get_temp_dir() . '/yii3-keycloak-bridge-test'),
+        ]);
 
         $tester = self::command($app, Console\CheckCommand::class);
 
