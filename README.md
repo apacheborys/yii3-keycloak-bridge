@@ -1,13 +1,190 @@
 # Yii3 Keycloak bridge
 
-Yii3 integration for Keycloak: an authentication method for API requests, users mapped to Keycloak, the user-profile bootstrap, password export and Keycloak events, built on [keycloak-bridge-core](https://github.com/apacheborys/keycloak-bridge-core).
+Keycloak for Yii3 apps, built on [keycloak-bridge-core](https://github.com/apacheborys/keycloak-bridge-core) and
+[keycloak-psr15-middleware](https://github.com/apacheborys/keycloak-psr15-middleware):
+
+- authentication of API requests with Keycloak access tokens;
+- local users mapped to Keycloak, and the user-profile bootstrap;
+- export of the existing users to Keycloak with their password hashes;
+- Keycloak events: the signed webhook, the catch-up and the reconcile.
+
+The answers, the commands and the configuration keys are those of the Symfony bundle and the Laravel bridge. The
+design is
+[TDD-006](https://github.com/apacheborys/keycloak-cluster/blob/main/docs/architecture/tdd/TDD-006-psr15-middleware-psr16-and-yii3.md)
+§4.4 in the demo stand, [keycloak-cluster](https://github.com/apacheborys/keycloak-cluster).
 
 ## Status
 
-Being set up (milestone M7). The design is
-[ADR 0016](https://github.com/apacheborys/keycloak-cluster/blob/main/docs/architecture/adr/0016-shared-bridge-core-for-framework-adapters.md)
-in the demo stand, [keycloak-cluster](https://github.com/apacheborys/keycloak-cluster). There is no release yet,
-and the package is not on Packagist.
+Not released yet. The package is not on Packagist. Install it from GitHub:
+
+```json
+{
+    "repositories": [
+        { "type": "vcs", "url": "https://github.com/apacheborys/yii3-keycloak-bridge" },
+        { "type": "vcs", "url": "https://github.com/apacheborys/keycloak-psr15-middleware" },
+        { "type": "vcs", "url": "https://github.com/apacheborys/keycloak-bridge-core" },
+        { "type": "vcs", "url": "https://github.com/apacheborys/keycloak-php-client" }
+    ],
+    "require": { "apacheborys/yii3-keycloak-bridge": "^0.1" }
+}
+```
+
+Requirements:
+- PHP 8.4 or 8.5 (yiisoft/router 4.1 does not support 8.6 yet);
+- `yiisoft/config` and `yiisoft/di`;
+- `yiisoft/auth` 3.3.1 or later;
+- `yiisoft/router` 4.1 or later, with an implementation;
+- a PSR-16 cache and a PSR-14 dispatcher in the container.
+
+The `yiisoft/app-api` template has all of them except the cache and `yiisoft/auth`.
+
+## Configuration
+
+`yiisoft/config` merges the package's params, DI definitions and route into the app. Set the values in
+`config/common/params.php`:
+
+```php
+'apacheborys/yii3-keycloak-bridge' => [
+    'base_url' => $_ENV['KEYCLOAK_BASE_URL'],
+    'client_realm' => 'users',
+    'client_id' => $_ENV['KEYCLOAK_CLIENT_ID'],
+    'client_secret' => $_ENV['KEYCLOAK_CLIENT_SECRET'],
+    'callsign' => 'my-app',                          // prefixes local ids and roles in Keycloak
+    'security' => [
+        'allowed_issuers' => ['https://sso.example.com/realms/users'],
+        'allowed_audiences' => ['my-api'],
+        'user' => 'token',                           // or 'repository'
+    ],
+    'user_entities' => [
+        App\User\User::class => [
+            'realm' => 'users',
+            'attributes_map' => [['property' => 'id']],
+        ],
+    ],
+    'events' => ['enabled' => true, 'secrets' => [$_ENV['KEYCLOAK_EVENTS_SECRET']]],
+],
+```
+
+The other keys and their defaults are in [config/params.php](config/params.php): the HTTP timeouts, the signing-key
+cache, the events path, the catch-up and the reconcile. An error names its key, for example
+`apacheborys/yii3-keycloak-bridge.base_url must be a non-blank string.`. You see it when a service is first used,
+or when `./yii keycloak:check` runs.
+
+The container must give:
+
+| Entry | Used for |
+|---|---|
+| `Psr\SimpleCache\CacheInterface`, or the id in `cache` | signing keys, the realm list, event ids, the catch-up cursor. Use a shared cache (Redis, Memcached, files): `keycloak:check` warns on `ArrayCache` and `NullCache` |
+| `Psr\EventDispatcher\EventDispatcherInterface` | the Keycloak events (`yiisoft/event-dispatcher`) |
+| `Psr\Http\Client\ClientInterface` (optional) | calls to Keycloak. Without it: Guzzle with `http.timeout` and `http.connect_timeout` |
+| `Psr\Log\LoggerInterface` (optional) | refusals and failures; never tokens or secrets |
+
+## Authentication
+
+Add the middleware to API routes:
+
+```php
+use Apacheborys\KeycloakPsr15\KeycloakAuthenticationMiddleware;
+use Yiisoft\Router\Route\Get;
+
+new Get('/me', action: MeAction::class, middlewares: [KeycloakAuthenticationMiddleware::class]),
+```
+
+- An accepted request carries the identity under `Yiisoft\Auth\Middleware\Authentication::class`, where
+  `yiisoft/auth` puts it, and the `AcceptedToken` under `AcceptedToken::class`.
+- `security.user: token` (default): the identity is a `KeycloakIdentity`. `getId()` is the local id from the token.
+  It also has `getSubject()`, `getRoles()`, `hasRole()` and `getToken()`. No user store is read.
+- `security.user: repository`: the identity is what your `Yiisoft\Auth\IdentityRepositoryInterface::findIdentity()`
+  returns for the local id. No user means `401 local_user_not_found`.
+- A refusal answers `{"message": "Authentication failed.", "reason": "<code>"}` with the other apps' statuses:
+  401, or 403, 429, 502 and 503 for a Keycloak failure. With `expose_infrastructure_failure_status: false`, every
+  refusal is 401.
+
+`KeycloakAuthenticationMethod` is the same check as a `yiisoft/auth` authenticator, for `Composite` with other
+methods. A refusal is then `yiisoft/auth`'s own 401, without the reason or the 503 of an outage, so use the
+middleware for API routes.
+
+## Commands
+
+| Command | Does |
+|---|---|
+| `keycloak:check` | builds the configuration, reads the mapped properties of one pending user per class, checks the client credentials, warns on an in-memory cache |
+| `keycloak:bootstrap [--class=…]` | creates or reconciles the user-profile attributes and JWT mappers |
+| `keycloak:signing-keys:refresh [--realm=…]` | fetches the signing keys into the cache, for a scheduler |
+| `keycloak:users:export [--class=…] [--dry-run]` | creates the pending users in Keycloak with their password hashes |
+| `keycloak:events:catch-up [--realm=] [--since=] [--from-start] [--max-pages=]` | dispatches the events stored since the last run (needs `events.catch_up.enabled`) |
+| `keycloak:events:reconcile [--realm=] [--since=]` | dispatches an event for every Keycloak user and for every local user missing there |
+
+### The users to export
+
+Yii3 has no standard user store, so the export reads your users through one interface that you bind in DI. A
+sketch on `yiisoft/db`, which also gives the reconcile its local users:
+
+```php
+use Apacheborys\KeycloakBridgeCore\Events\LocalUserIteratorInterface;
+use Apacheborys\KeycloakPhpClient\Entity\KeycloakUserInterface;
+use Apacheborys\Yii3KeycloakBridge\Export\ExportableUserSourceInterface;
+
+final readonly class UserSource implements ExportableUserSourceInterface, LocalUserIteratorInterface
+{
+    public function __construct(private ConnectionInterface $db) {}
+
+    public function pending(string $className): iterable
+    {
+        foreach ((new Query($this->db))->from('users')->where(['keycloak_id' => null])->each() as $row) {
+            yield User::fromRow($row);
+        }
+    }
+
+    public function passwordHash(KeycloakUserInterface $user): ?string
+    {
+        return $user instanceof User ? $user->passwordHash : null;
+    }
+
+    public function markExported(KeycloakUserInterface $user, string $keycloakId): void
+    {
+        $this->db->createCommand()
+            ->update('users', ['keycloak_id' => $keycloakId], ['id' => $user->getId()])
+            ->execute();
+    }
+
+    public function keycloakUserIds(string $realm): iterable
+    {
+        return (new Query($this->db))->select('keycloak_id')->from('users')
+            ->where(['not', ['keycloak_id' => null]])->column();
+    }
+}
+```
+
+bcrypt, argon2i and argon2id hashes are sent as they are, and the user's first login in Keycloak checks the
+original password. Any other hash is refused for that user and reported. `markExported()` is called after each
+user, so a rerun continues where the last one stopped. The command exits with 1 on any refusal or failure.
+
+If `markExported()` itself fails after Keycloak created the user, the command reports `FAILED` and the rerun
+reports Keycloak's conflict for that user: store its Keycloak id by hand. The Laravel bridge has the same limit.
+
+## Events
+
+With `events.enabled`, the bridge adds `POST /keycloak/events` (or `events.path`) for the
+[event delivery extension](https://github.com/apacheborys/keycloak-event-delivery). The signature authenticates
+it. Listen for the events in `config/common/events.php`:
+
+```php
+use Apacheborys\KeycloakPhpClient\Event\KeycloakEvent;
+
+return [
+    KeycloakEvent::class => [[UserSync::class, 'onKeycloakEvent']],
+];
+```
+
+Listeners must be idempotent: an event can come twice, by the webhook and by the catch-up.
+
+## Development
+
+Run the checks with `composer check`. In keycloak-cluster, `make test REPO=yii3-keycloak-bridge` runs the CI
+workflow locally on PHP 8.4 and 8.5: PHP-CS-Fixer, PHP_CodeSniffer, PHPStan max, Rector, the dependency analyser,
+PHPUnit with a line-coverage floor, and Infection. The tests build the container with `yiisoft/di` from the
+package's own config files, and call a fake Keycloak that signs real tokens.
 
 ## License
 
