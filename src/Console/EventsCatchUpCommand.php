@@ -6,6 +6,7 @@ namespace Apacheborys\Yii3KeycloakBridge\Console;
 
 use Apacheborys\KeycloakBridgeCore\Config\BridgeConfig;
 use Apacheborys\KeycloakBridgeCore\Events\EventsCatchUp;
+use Apacheborys\KeycloakBridgeCore\Events\JobRunner;
 use Apacheborys\KeycloakPhpClient\Event\EventFeedCursor;
 use Apacheborys\KeycloakPhpClient\Event\EventFeedUnsupportedException;
 use DateTimeImmutable;
@@ -70,31 +71,51 @@ final class EventsCatchUpCommand extends KeycloakCommand
         }
 
         $catchUp = $this->service(EventsCatchUp::class);
-        $cursor = $catchUp->storedCursor($realm) ?? $this->startingPoint($input, $output, $realm);
-        if ($cursor === null) {
-            return self::FAILURE;
+        $runner = $this->service(JobRunner::class);
+        if (!$runner->hasLock()) {
+            $output->writeln('<comment>WARNING</comment> ' . sprintf(JobRunner::NO_LOCK_WARNING, JobRunner::CATCH_UP));
         }
 
         try {
-            $result = $catchUp->run($realm, $cursor, (int) $maxPages);
+            // The cursor is read under the lock, so two runs never start from the same one (TDD-007).
+            $run = $runner->run(
+                JobRunner::CATCH_UP,
+                $realm,
+                function () use ($catchUp, $input, $output, $realm, $maxPages): array {
+                    $cursor = $catchUp->storedCursor($realm) ?? $this->startingPoint($input, $realm);
+                    $result = $catchUp->run($realm, $cursor, (int) $maxPages);
+                    $output->writeln(sprintf(
+                        'Realm %s: %d dispatched, %d duplicates, cursor at %s.',
+                        $realm,
+                        $result->getDispatched(),
+                        $result->getDuplicates(),
+                        new DateTimeImmutable('@' . intdiv($result->getCursor()->getTimeMs(), 1000))->format(DATE_ATOM),
+                    ));
+
+                    return $result->toCounts();
+                },
+            );
         } catch (EventFeedUnsupportedException $exception) {
             $this->error($output, $exception->getMessage() . ' Run keycloak:events:reconcile instead.');
 
             return self::FAILURE;
+        } catch (NoStartingPoint $exception) {
+            $this->error($output, $exception->getMessage());
+
+            return self::FAILURE;
         }
 
-        $output->writeln(sprintf(
-            'Realm %s: %d dispatched, %d duplicates, cursor at %s.',
-            $realm,
-            $result->getDispatched(),
-            $result->getDuplicates(),
-            new DateTimeImmutable('@' . intdiv($result->getCursor()->getTimeMs(), 1000))->format(DATE_ATOM),
-        ));
+        if (!$run->ran) {
+            $output->writeln(sprintf(JobRunner::BUSY_MESSAGE, $realm));
+        }
 
         return self::SUCCESS;
     }
 
-    private function startingPoint(InputInterface $input, OutputInterface $output, string $realm): ?EventFeedCursor
+    /**
+     * @throws NoStartingPoint recorded by the runner as a failure, so that the status command reports it
+     */
+    private function startingPoint(InputInterface $input, string $realm): EventFeedCursor
     {
         if ($input->getOption('from-start') === true) {
             return EventFeedCursor::fromTheStart();
@@ -102,21 +123,17 @@ final class EventsCatchUpCommand extends KeycloakCommand
 
         $since = $input->getOption('since');
         if (!is_string($since) || $since === '') {
-            $this->error($output, sprintf(
+            throw new NoStartingPoint(sprintf(
                 'No cursor is stored for realm %s. Run once with --since=now (or a date) or --from-start. '
                 . 'If a cursor was stored before, its store was emptied: run keycloak:events:reconcile too.',
                 $realm,
             ));
-
-            return null;
         }
 
         try {
             return EventFeedCursor::since(new DateTimeImmutable($since));
-        } catch (Exception) {
-            $this->error($output, sprintf('--since: "%s" is not a date.', $since));
-
-            return null;
+        } catch (Exception $e) {
+            throw new NoStartingPoint(sprintf('--since: "%s" is not a date.', $since), previous: $e);
         }
     }
 }

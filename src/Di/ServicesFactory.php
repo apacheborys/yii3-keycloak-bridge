@@ -6,7 +6,9 @@ namespace Apacheborys\Yii3KeycloakBridge\Di;
 
 use Apacheborys\KeycloakBridgeCore\Assembly\BridgeServices;
 use Apacheborys\KeycloakBridgeCore\Config\BridgeConfig;
+use Apacheborys\KeycloakBridgeCore\Events\JobLockInterface;
 use Apacheborys\KeycloakBridgeCore\Events\Psr14EventSink;
+use Apacheborys\Yii3KeycloakBridge\Events\YiiMutexJobLock;
 use Apacheborys\Yii3KeycloakBridge\Settings;
 use GuzzleHttp\Client as GuzzleClient;
 use GuzzleHttp\Psr7\HttpFactory;
@@ -22,6 +24,7 @@ use Psr\Log\NullLogger;
 use Psr\SimpleCache\CacheInterface;
 use Yiisoft\Cache\ArrayCache;
 use Yiisoft\Cache\NullCache;
+use Yiisoft\Mutex\MutexFactoryInterface;
 
 /**
  * Builds the core's BridgeServices from the app's container (TDD-006 §4.4.1, §4.6):
@@ -104,6 +107,17 @@ final class ServicesFactory
         }
 
         return $cache;
+    }
+
+    /**
+     * The app's JobLockInterface when it binds one, else a lock on its yiisoft/mutex, else none.
+     */
+    public static function jobLock(ContainerInterface $container): ?JobLockInterface
+    {
+        $mutexes = self::optional($container, MutexFactoryInterface::class);
+
+        return self::optional($container, JobLockInterface::class)
+            ?? ($mutexes === null ? null : new YiiMutexJobLock($mutexes));
     }
 
     /**

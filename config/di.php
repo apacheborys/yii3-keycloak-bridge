@@ -7,9 +7,12 @@ use Apacheborys\KeycloakBridgeCore\Bootstrap\KeycloakBootstrapper;
 use Apacheborys\KeycloakBridgeCore\Callsign\CallsignValuePrefixer;
 use Apacheborys\KeycloakBridgeCore\Config\BridgeConfig;
 use Apacheborys\KeycloakBridgeCore\Events\CacheCatchUpCursorStore;
+use Apacheborys\KeycloakBridgeCore\Events\CacheJobStatusStore;
 use Apacheborys\KeycloakBridgeCore\Events\CatchUpCursorStoreInterface;
 use Apacheborys\KeycloakBridgeCore\Events\EventsCatchUp;
 use Apacheborys\KeycloakBridgeCore\Events\EventsReconciler;
+use Apacheborys\KeycloakBridgeCore\Events\JobRunner;
+use Apacheborys\KeycloakBridgeCore\Events\JobStatusStoreInterface;
 use Apacheborys\KeycloakBridgeCore\Events\KeycloakEventHandler;
 use Apacheborys\KeycloakBridgeCore\Events\LocalUserIteratorInterface;
 use Apacheborys\KeycloakBridgeCore\Events\WebhookRequestHandler;
@@ -69,6 +72,15 @@ return [
         => $s->reconciler(ServicesFactory::optional($container, LocalUserIteratorInterface::class)),
     EventsCatchUp::class => static fn(BridgeServices $s, CatchUpCursorStoreInterface $cursors): EventsCatchUp
         => $s->catchUp($cursors),
+    // The last run of the catch-up and the reconcile, in the bridge's cache (TDD-007); an app rebinds it.
+    JobStatusStoreInterface::class => static fn(BridgeServices $s): JobStatusStoreInterface
+        => new CacheJobStatusStore($s->cachePool()),
+    // The app's JobLockInterface, else its yiisoft/mutex, else no lock (the commands and keycloak:check warn).
+    JobRunner::class => static fn(
+        BridgeServices $s,
+        ContainerInterface $container,
+        JobStatusStoreInterface $status,
+    ): JobRunner => $s->jobRunner(ServicesFactory::jobLock($container), $status),
 
     IdentityResolver::class => static fn(ContainerInterface $container, Settings $settings): IdentityResolver
         => new IdentityResolver($settings->userMode, $container),

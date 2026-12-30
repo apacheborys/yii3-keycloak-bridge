@@ -51,6 +51,7 @@ return [
                 'overlap_ms' => 60_000,
             ],
             'reconcile' => ['realm' => null],
+            'lock_ttl' => 900,
         ],
     ],
 
@@ -62,6 +63,7 @@ return [
             'keycloak:users:export' => Console\ExportUsersCommand::class,
             'keycloak:events:catch-up' => Console\EventsCatchUpCommand::class,
             'keycloak:events:reconcile' => Console\EventsReconcileCommand::class,
+            'keycloak:events:status' => Console\EventsStatusCommand::class,
         ],
     ],
 ];

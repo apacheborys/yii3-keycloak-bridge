@@ -6,6 +6,7 @@ namespace Apacheborys\Yii3KeycloakBridge\Console;
 
 use Apacheborys\KeycloakBridgeCore\Assembly\BridgeServices;
 use Apacheborys\KeycloakBridgeCore\Config\UserEntityConfig;
+use Apacheborys\KeycloakBridgeCore\Events\JobRunner;
 use Apacheborys\KeycloakPhpClient\DTO\Request\Oidc\OidcTokenRequestDto;
 use Apacheborys\KeycloakPhpClient\Entity\KeycloakUserInterface;
 use Apacheborys\Yii3KeycloakBridge\Export\ExportableUserSourceInterface;
@@ -14,6 +15,7 @@ use Symfony\Component\Console\Attribute\AsCommand;
 use Symfony\Component\Console\Input\InputInterface;
 use Symfony\Component\Console\Output\OutputInterface;
 use Throwable;
+use Yiisoft\Mutex\MutexFactoryInterface;
 
 /**
  * Finds configuration errors before the first request does, for deployments (TDD-006 §4.4.4):
@@ -59,6 +61,13 @@ final class CheckCommand extends KeycloakCommand
                 '<comment>WARNING</comment> the cache keeps nothing between processes: signing keys are fetched '
                 . 'again on every request and events are not deduplicated. Bind a shared PSR-16 cache.',
             );
+        }
+
+        if (!$this->service(JobRunner::class)->hasLock()) {
+            $output->writeln('<comment>WARNING</comment> no ' . MutexFactoryInterface::class . ' is bound: ' . sprintf(
+                JobRunner::NO_LOCK_WARNING,
+                'keycloak:events:catch-up and keycloak:events:reconcile',
+            ));
         }
 
         return $failed ? self::FAILURE : self::SUCCESS;

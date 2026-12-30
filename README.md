@@ -34,7 +34,8 @@ Requirements:
 - `yiisoft/config` and `yiisoft/di`;
 - `yiisoft/auth` 3.3.1 or later;
 - `yiisoft/router` 4.1 or later, with an implementation;
-- a PSR-16 cache and a PSR-14 dispatcher in the container.
+- a PSR-16 cache and a PSR-14 dispatcher in the container;
+- for the scheduled jobs, a `yiisoft/mutex` driver.
 
 The `yiisoft/app-api` template has all of them except the cache and `yiisoft/auth`.
 
@@ -105,6 +106,11 @@ new Get('/me', action: MeAction::class, middlewares: [KeycloakAuthenticationMidd
 methods. A refusal is then `yiisoft/auth`'s own 401, without the reason or the 503 of an outage, so use the
 middleware for API routes.
 
+**While Keycloak is down** the check fails closed. A token signed with a key that is already in the cache is still
+accepted. A token whose key is not cached gets 401 `token_validation_failed` once the HTTP client gives up: connect
+5 seconds and 10 in all by default (`http.connect_timeout`, `http.timeout`). The stand measured it
+(keycloak-cluster TDD-006 §5).
+
 ## Commands
 
 | Command | Does |
@@ -115,6 +121,7 @@ middleware for API routes.
 | `keycloak:users:export [--class=…] [--dry-run]` | creates the pending users in Keycloak with their password hashes |
 | `keycloak:events:catch-up [--realm=] [--since=] [--from-start] [--max-pages=]` | dispatches the events stored since the last run (needs `events.catch_up.enabled`) |
 | `keycloak:events:reconcile [--realm=] [--since=]` | dispatches an event for every Keycloak user and for every local user missing there |
+| `keycloak:events:status [--job=catch-up] [--realm=] [--max-age=30m]` | says when the job last succeeded; exit 1 if too long ago, for monitoring |
 
 ### The users to export
 
@@ -182,6 +189,27 @@ Listeners must be idempotent: an event can come twice, by the webhook and by the
 
 The catch-up keeps its cursor in the bridge's cache. `CatchUpCursorStoreInterface` is a DI entry, so an app reads
 the cursor from it, or binds its own store to keep the cursor elsewhere.
+
+### On a schedule
+
+Since 0.2, run the catch-up in the background, and the reconcile more rarely, as a safety net for events that
+expired or committed late. Yii3 has no scheduler, so use cron:
+
+```cron
+*/10 * * * * cd /app && ./yii keycloak:events:catch-up
+17 3 * * *   cd /app && ./yii keycloak:events:reconcile
+*/5 * * * *  cd /app && ./yii keycloak:events:status --max-age=30m || alert-somebody
+```
+
+- Run `./yii keycloak:events:catch-up --since=now` once when you deploy it, so the first scheduled run has a cursor.
+- Bind a `Yiisoft\Mutex\MutexFactoryInterface` (for example `yiisoft/mutex-file` on one host, `yiisoft/mutex-redis`
+  on several). The commands then take a lock per realm, so runs never overlap, a manual one included. A run that
+  finds the lock held prints `another run holds the lock; skipped` and exits 0. A file mutex goes with its
+  process; a Redis mutex expires after its factory's TTL (`events.lock_ttl` reaches only a `JobLockInterface` of
+  your own). Without a mutex the commands warn, and so does `keycloak:check`. To use another lock, bind
+  `Apacheborys\KeycloakBridgeCore\Events\JobLockInterface`.
+- `keycloak:events:status` exits 1 when no run succeeded within `--max-age`, or never. It reads only the cache, so
+  it answers while Keycloak is down. The last runs are kept in the cache (`JobStatusStoreInterface`, a DI entry).
 
 ## Development
 
