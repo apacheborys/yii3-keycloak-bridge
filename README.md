@@ -15,7 +15,7 @@ design is
 
 ## Status
 
-Not released yet. The package is not on Packagist. Install it from GitHub:
+Released as GitHub tags (latest: 0.1.0). The package is not on Packagist. Install it from GitHub:
 
 ```json
 {

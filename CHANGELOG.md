@@ -5,6 +5,8 @@ All notable changes to this project are documented in this file. The format foll
 
 ## [Unreleased]
 
+## [0.1.0] - 2026-12-30
+
 ### Added
 
 - The bridge (keycloak-cluster TDD-006 §4.4), on keycloak-bridge-core 0.2's `BridgeServices` and
@@ -19,3 +21,6 @@ All notable changes to this project are documented in this file. The format foll
   - the app's PSR-16 cache through the client's `SimpleCachePool`, its PSR-14 dispatcher for the events, and Guzzle
     when the container has no PSR-18 client;
   - `CatchUpCursorStoreInterface` as a DI entry, the cache store by default, as the Laravel bridge binds it.
+
+[Unreleased]: https://github.com/apacheborys/yii3-keycloak-bridge/compare/0.1.0...HEAD
+[0.1.0]: https://github.com/apacheborys/yii3-keycloak-bridge/releases/tag/0.1.0
