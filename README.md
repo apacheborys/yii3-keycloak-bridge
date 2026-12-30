@@ -98,7 +98,8 @@ new Get('/me', action: MeAction::class, middlewares: [KeycloakAuthenticationMidd
   returns for the local id. No user means `401 local_user_not_found`.
 - A refusal answers `{"message": "Authentication failed.", "reason": "<code>"}` with the other apps' statuses:
   401, or 403, 429, 502 and 503 for a Keycloak failure. With `expose_infrastructure_failure_status: false`, every
-  refusal is 401.
+  refusal is 401. A request without a token gets `{"message": "Authentication required."}` (401), as in the
+  other apps.
 
 `KeycloakAuthenticationMethod` is the same check as a `yiisoft/auth` authenticator, for `Composite` with other
 methods. A refusal is then `yiisoft/auth`'s own 401, without the reason or the 503 of an outage, so use the

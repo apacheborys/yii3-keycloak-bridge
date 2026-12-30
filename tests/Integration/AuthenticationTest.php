@@ -64,6 +64,17 @@ final class AuthenticationTest extends TestCase
         );
     }
 
+    public function testARequestWithoutATokenIsAskedToAuthenticateAsInTheOtherApps(): void
+    {
+        $handler = self::handler();
+
+        $response = self::middleware(new App())->process(new ServerRequest('GET', '/me'), $handler);
+
+        self::assertNull($handler->request);
+        self::assertSame(401, $response->getStatusCode());
+        self::assertSame('{"message":"Authentication required."}', (string) $response->getBody());
+    }
+
     public function testAKeycloakThatCannotGiveTheKeysRefusesTheToken(): void
     {
         $app = new App();

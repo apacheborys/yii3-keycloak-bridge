@@ -8,7 +8,7 @@ All notable changes to this project are documented in this file. The format foll
 ### Added
 
 - The bridge (keycloak-cluster TDD-006 §4.4), on keycloak-bridge-core 0.2's `BridgeServices` and
-  keycloak-psr15-middleware 0.1:
+  keycloak-psr15-middleware 0.1.2 (its answer to a request without a token is the other apps'):
   - `yiisoft/config` params, DI definitions and the events route; the keys and defaults of the Laravel bridge,
     under `apacheborys/yii3-keycloak-bridge`, with `security.user` (`token` or `repository`) and `cache`;
   - the PSR-15 middleware with the identity where `yiisoft/auth` puts it: a `KeycloakIdentity` from the token, or

@@ -14,7 +14,7 @@
         "php": "^8.4",
         "apacheborys/keycloak-bridge-core": "^0.2",
         "apacheborys/keycloak-php-client": "^0.9",
-        "apacheborys/keycloak-psr15-middleware": "^0.1.1",
+        "apacheborys/keycloak-psr15-middleware": "^0.1.2",
         "guzzlehttp/guzzle": "^7.9 || ^8.0",
         "guzzlehttp/psr7": "^2.7 || ^3.0",
         "psr/cache": "^3.0",
