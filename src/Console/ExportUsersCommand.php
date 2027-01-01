@@ -51,6 +51,8 @@ final class ExportUsersCommand extends KeycloakCommand
     #[Override]
     protected function execute(InputInterface $input, OutputInterface $output): int
     {
+        $output->writeln('<comment>WARNING</comment> keycloak:users:export is deprecated and goes in 0.4: bind '
+            . 'MigrationUserSourceInterface and run keycloak:users:migrate.');
         if (!$this->container->has(ExportableUserSourceInterface::class)) {
             $this->error($output, sprintf(
                 'No user source: bind %s to the class that reads your users.',

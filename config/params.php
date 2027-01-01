@@ -53,6 +53,17 @@ return [
             'reconcile' => ['realm' => null],
             'lock_ttl' => 900,
         ],
+        // Moving the users into Keycloak (keycloak-cluster TDD-010). The app binds
+        // Apacheborys\KeycloakBridgeCore\Migration\MigrationUserSourceInterface, and LocalPasswordHashesInterface to
+        // empty a local hash on every Keycloak password change.
+        'migration' => [
+            'lock_ttl' => 7200, // seconds a migration run holds its lock at most
+            'forward' => [
+                'pdo' => PDO::class, // container id of the PDO connection of the forward table
+                'table' => 'keycloak_password_forwards',
+                'secret' => '', // seals each waiting password; at least 16 bytes
+            ],
+        ],
     ],
 
     'yiisoft/yii-console' => [
@@ -61,6 +72,10 @@ return [
             'keycloak:check' => Console\CheckCommand::class,
             'keycloak:signing-keys:refresh' => Console\RefreshSigningKeysCommand::class,
             'keycloak:users:export' => Console\ExportUsersCommand::class,
+            'keycloak:users:migrate' => Console\UsersMigrateCommand::class,
+            'keycloak:migration:preflight' => Console\MigrationPreflightCommand::class,
+            'keycloak:users:legacy-report' => Console\UsersLegacyReportCommand::class,
+            'keycloak:passwords:forward' => Console\PasswordsForwardCommand::class,
             'keycloak:events:catch-up' => Console\EventsCatchUpCommand::class,
             'keycloak:events:reconcile' => Console\EventsReconcileCommand::class,
             'keycloak:events:status' => Console\EventsStatusCommand::class,

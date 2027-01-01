@@ -8,11 +8,14 @@ use Apacheborys\KeycloakBridgeCore\Assembly\BridgeServices;
 use Apacheborys\KeycloakBridgeCore\Config\BridgeConfig;
 use Apacheborys\KeycloakBridgeCore\Events\JobLockInterface;
 use Apacheborys\KeycloakBridgeCore\Events\Psr14EventSink;
+use Apacheborys\KeycloakBridgeCore\Migration\PasswordSealer;
 use Apacheborys\Yii3KeycloakBridge\Events\YiiMutexJobLock;
+use Apacheborys\Yii3KeycloakBridge\Migration\PdoPasswordForwardStore;
 use Apacheborys\Yii3KeycloakBridge\Settings;
 use GuzzleHttp\Client as GuzzleClient;
 use GuzzleHttp\Psr7\HttpFactory;
 use LogicException;
+use PDO;
 use Psr\Cache\CacheItemPoolInterface;
 use Psr\Container\ContainerInterface;
 use Psr\EventDispatcher\EventDispatcherInterface;
@@ -107,6 +110,39 @@ final class ServicesFactory
         }
 
         return $cache;
+    }
+
+    /**
+     * The forward table on the PDO the `migration.forward.pdo` param names, sealed with `migration.forward.secret`.
+     */
+    public static function passwordForwardStore(
+        ContainerInterface $container,
+        Settings $settings,
+    ): PdoPasswordForwardStore {
+        $migration = $settings->migration;
+        if (strlen($migration->secret) < 16) {
+            throw new LogicException(sprintf(
+                '%s.migration.forward.secret must be at least 16 bytes long.',
+                Settings::PARAMS,
+            ));
+        }
+
+        $pdo = $container->get($migration->pdo);
+        if (!$pdo instanceof PDO) {
+            throw new LogicException(sprintf(
+                '%s.migration.forward.pdo names "%s", which is a %s: it must be a PDO.',
+                Settings::PARAMS,
+                $migration->pdo,
+                get_debug_type($pdo),
+            ));
+        }
+
+        return new PdoPasswordForwardStore(
+            $pdo,
+            new PasswordSealer($migration->secret),
+            $migration->table,
+            self::optional($container, LoggerInterface::class) ?? new NullLogger(),
+        );
     }
 
     /**

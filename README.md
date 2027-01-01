@@ -5,7 +5,8 @@ Keycloak for Yii3 apps, built on [keycloak-bridge-core](https://github.com/apach
 
 - authentication of API requests with Keycloak access tokens;
 - local users mapped to Keycloak, and the user-profile bootstrap;
-- export of the existing users to Keycloak with their password hashes;
+- the migration of the existing users to Keycloak with their password hashes, and the forward of the passwords your
+  app changes until the login moves to Keycloak;
 - Keycloak events: the signed webhook, the catch-up and the reconcile.
 
 The answers, the commands and the configuration keys are those of the Symfony bundle and the Laravel bridge. The
@@ -118,12 +119,24 @@ accepted. A token whose key is not cached gets 401 `token_validation_failed` onc
 | `keycloak:check` | builds the configuration, reads the mapped properties of one pending user per class, checks the client credentials, warns on an in-memory cache |
 | `keycloak:bootstrap [--class=…]` | creates or reconciles the user-profile attributes and JWT mappers |
 | `keycloak:signing-keys:refresh [--realm=…]` | fetches the signing keys into the cache, for a scheduler |
-| `keycloak:users:export [--class=…] [--dry-run]` | creates the pending users in Keycloak with their password hashes |
+| `keycloak:migration:preflight [--class=…] [--batch=100]` | checks what a migration needs, writing nothing |
+| `keycloak:users:migrate [--class=…] [--batch=100] [--limit=] [--dry-run] [--after=] [--verify] [--report=] [--refuse-without-hash]` | moves the users to Keycloak; exit 1 on a conflict or a failure |
+| `keycloak:passwords:forward [--limit=100]` | sends the passwords the app changed; every minute |
+| `keycloak:users:legacy-report [--class=…] [--batch=100] [--list]` | counts migrated users still on a legacy hash |
+| `keycloak:users:export [--class=…] [--dry-run]` | deprecated, goes in 0.4: creates the pending users in Keycloak with their password hashes |
 | `keycloak:events:catch-up [--realm=] [--since=] [--from-start] [--max-pages=]` | dispatches the events stored since the last run (needs `events.catch_up.enabled`) |
 | `keycloak:events:reconcile [--realm=] [--since=]` | dispatches an event for every Keycloak user and for every local user missing there |
 | `keycloak:events:status [--job=catch-up] [--realm=] [--max-age=30m]` | says when the job last succeeded; exit 1 if too long ago, for monitoring |
 
-### The users to export
+### Moving users to Keycloak
+
+Since 0.3, `keycloak:users:migrate` links the users Keycloak already has under their local id, creates the others,
+marks each only if its password did not change meanwhile, retries, resumes and reports. It reads your users through
+the core's `MigrationUserSourceInterface`, which you bind. Until the login moves to Keycloak, your app forwards the
+passwords it changes, and a Keycloak password change empties the local hash. The steps are in
+[docs/migrating-users.md](docs/migrating-users.md).
+
+### The users to export (deprecated)
 
 Yii3 has no standard user store, so the export reads your users through one interface that you bind in DI. A
 sketch on `yiisoft/db`, which also gives the reconcile its local users:
