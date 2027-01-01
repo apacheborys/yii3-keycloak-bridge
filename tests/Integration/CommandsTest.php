@@ -70,6 +70,9 @@ final class CommandsTest extends TestCase
         foreach ([
             [Console\BootstrapCommand::class, 'class'],
             [Console\ExportUsersCommand::class, 'class'],
+            [Console\UsersMigrateCommand::class, 'class'],
+            [Console\MigrationPreflightCommand::class, 'class'],
+            [Console\UsersLegacyReportCommand::class, 'class'],
             [Console\RefreshSigningKeysCommand::class, 'realm'],
         ] as [$class, $option]) {
             $definition = new $class($container)->getDefinition()->getOption($option);
@@ -292,6 +295,11 @@ final class CommandsTest extends TestCase
         $second = self::command($app, Console\ExportUsersCommand::class);
 
         self::assertSame(1, $first->getStatusCode());
+        self::assertStringStartsWith(
+            'WARNING keycloak:users:export is deprecated and goes in 0.4: bind MigrationUserSourceInterface and run '
+            . "keycloak:users:migrate.\n",
+            $first->getDisplay(),
+        );
         self::assertStringContainsString('OK     ' . AppUser::class . ' #1', $first->getDisplay());
         self::assertStringContainsString('OK     ' . AppUser::class . ' #2', $first->getDisplay());
         self::assertStringContainsString(

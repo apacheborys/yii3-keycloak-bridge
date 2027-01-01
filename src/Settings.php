@@ -6,6 +6,7 @@ namespace Apacheborys\Yii3KeycloakBridge;
 
 use Apacheborys\KeycloakBridgeCore\Config\BridgeConfig;
 use Apacheborys\KeycloakBridgeCore\Config\ConfigReader;
+use Apacheborys\Yii3KeycloakBridge\Migration\MigrationSettings;
 use InvalidArgumentException;
 use Psr\SimpleCache\CacheInterface;
 
@@ -27,7 +28,12 @@ final readonly class Settings
     /**
      * @param string $cache the container id of the PSR-16 cache (or PSR-6 pool) the bridge caches in
      */
-    public function __construct(public BridgeConfig $config, public string $userMode, public string $cache) {}
+    public function __construct(
+        public BridgeConfig $config,
+        public string $userMode,
+        public string $cache,
+        public MigrationSettings $migration = new MigrationSettings(),
+    ) {}
 
     /**
      * @param array<mixed> $params the app's params under PARAMS
@@ -42,6 +48,7 @@ final readonly class Settings
             BridgeConfig::fromArray($params, self::PARAMS),
             $reader->oneOf('security.user', [self::USER_TOKEN, self::USER_REPOSITORY], self::USER_TOKEN),
             $reader->string('cache', CacheInterface::class),
+            MigrationSettings::fromParams($params, self::PARAMS),
         );
     }
 }

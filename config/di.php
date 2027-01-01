@@ -17,6 +17,11 @@ use Apacheborys\KeycloakBridgeCore\Events\KeycloakEventHandler;
 use Apacheborys\KeycloakBridgeCore\Events\LocalUserIteratorInterface;
 use Apacheborys\KeycloakBridgeCore\Events\WebhookRequestHandler;
 use Apacheborys\KeycloakBridgeCore\Jwt\JwtRequestAuthenticator;
+use Apacheborys\KeycloakBridgeCore\Migration\LegacyCredentialReport;
+use Apacheborys\KeycloakBridgeCore\Migration\MigrationUserSourceInterface;
+use Apacheborys\KeycloakBridgeCore\Migration\PasswordForwarder;
+use Apacheborys\KeycloakBridgeCore\Migration\PasswordForwardStoreInterface;
+use Apacheborys\KeycloakBridgeCore\Migration\UserMigrator;
 use Apacheborys\KeycloakBridgeCore\SigningKeys\SigningKeyRefresher;
 use Apacheborys\KeycloakPhpClient\Http\KeycloakHttpClientInterface;
 use Apacheborys\KeycloakPhpClient\Service\KeycloakJwtAcceptanceServiceInterface;
@@ -81,6 +86,28 @@ return [
         ContainerInterface $container,
         JobStatusStoreInterface $status,
     ): JobRunner => $s->jobRunner(ServicesFactory::jobLock($container), $status),
+
+    // The migration (TDD-010), through the app's MigrationUserSourceInterface.
+    UserMigrator::class => static fn(
+        BridgeServices $s,
+        MigrationUserSourceInterface $source,
+        ContainerInterface $container,
+        JobStatusStoreInterface $status,
+        Settings $settings,
+    ): UserMigrator => $s->userMigrator(
+        $source,
+        ServicesFactory::jobLock($container),
+        $settings->migration->lockTtl,
+        $status,
+    ),
+    LegacyCredentialReport::class => static fn(
+        BridgeServices $s,
+        MigrationUserSourceInterface $source,
+    ): LegacyCredentialReport => $s->legacyCredentialReport($source),
+    // The forward table on the app's PDO, sealed with migration.forward.secret; an app rebinds the store.
+    PasswordForwardStoreInterface::class => ServicesFactory::passwordForwardStore(...),
+    PasswordForwarder::class => static fn(BridgeServices $s, PasswordForwardStoreInterface $store): PasswordForwarder
+        => $s->passwordForwarder($store),
 
     IdentityResolver::class => static fn(ContainerInterface $container, Settings $settings): IdentityResolver
         => new IdentityResolver($settings->userMode, $container),

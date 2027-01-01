@@ -34,12 +34,17 @@ final class ConfigPluginTest extends TestCase
         self::assertIsArray($composer['extra'] ?? null);
 
         self::assertSame(
-            ['di' => 'config/di.php', 'params' => 'config/params.php', 'routes' => 'config/routes.php'],
+            [
+                'di' => 'config/di.php',
+                'events' => 'config/events.php',
+                'params' => 'config/params.php',
+                'routes' => 'config/routes.php',
+            ],
             $composer['extra']['config-plugin'] ?? null,
         );
     }
 
-    public function testTheParamsRegisterTheSevenCommandsUnderTheirNames(): void
+    public function testTheParamsRegisterTheElevenCommandsUnderTheirNames(): void
     {
         $commands = App::commands();
 
@@ -48,6 +53,10 @@ final class ConfigPluginTest extends TestCase
             'keycloak:check',
             'keycloak:signing-keys:refresh',
             'keycloak:users:export',
+            'keycloak:users:migrate',
+            'keycloak:migration:preflight',
+            'keycloak:users:legacy-report',
+            'keycloak:passwords:forward',
             'keycloak:events:catch-up',
             'keycloak:events:reconcile',
             'keycloak:events:status',

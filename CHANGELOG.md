@@ -5,6 +5,29 @@ All notable changes to this project are documented in this file. The format foll
 
 ## [Unreleased]
 
+### Upgrade from 0.2
+
+- Requires keycloak-bridge-core 0.4, keycloak-php-client 0.11 and keycloak-psr15-middleware 0.1.4. The core needs
+  `ext-sodium`.
+- The package has an `events` config (for `yiisoft/yii-event`): a Keycloak password change empties the user's local
+  hash through your `LocalPasswordHashesInterface`, when you bind one (keycloak-cluster ADR 0020). Every login goes
+  through Keycloak.
+- `keycloak:users:export` is deprecated and goes in 0.4: bind `MigrationUserSourceInterface` and run
+  `keycloak:users:migrate`.
+
+### Added
+
+- The migration (keycloak-cluster TDD-010, ADR 0019, ADR 0020; TASK-095). See
+  [docs/migrating-users.md](docs/migrating-users.md).
+  - `keycloak:users:migrate`, through the app's `MigrationUserSourceInterface`: links, creates or reports each user,
+    marks it migrated only if its hash did not change. A user without a hash gets `UPDATE_PASSWORD`. It resumes,
+    retries, and reports.
+  - `keycloak:migration:preflight` and `keycloak:users:legacy-report`.
+  - `PasswordForwarder` in DI and `keycloak:passwords:forward`: the passwords the app changes wait in a table on the
+    app's PDO (`Migration\PdoPasswordForwardStore`, its `schema()` for SQLite, MySQL and PostgreSQL), sealed with
+    `migration.forward.secret`, one row per user.
+  - `Migration\DropLocalHashListener` for `UserPasswordChanged`.
+
 ## [0.2.0] - 2026-12-30
 
 ### Added
